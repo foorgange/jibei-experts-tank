@@ -59,7 +59,7 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://localhost:3306/mydb_jibei?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=false&serverTimezone=GMT%2B8
     username: mydb_jibei
-    password: "${DB_PASSWORD}"
+    password: ${DB_PASSWORD}
     druid:
       initialSize: 5
       minIdle: 10
@@ -76,9 +76,9 @@ spring:
         enabled: true
       statViewServlet:
         enabled: true
-        allow: ""  # 空表示允许所有访问
+        allow: 127.0.0.1
         url-pattern: /druid/*
-        login-username: ruoyi
+        login-username: ${DRUID_USERNAME:ruoyi}
         login-password: ${DRUID_PASSWORD}
       filter:
         stat:

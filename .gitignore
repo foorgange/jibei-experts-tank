@@ -39,6 +39,15 @@ nbdist/
 *.xml.versionsBackup
 *.swp
 
+# 本地配置与密钥
+application-local.*
+.env
+.env.*
+!.env.example
+
+# 导出临时文件
+/template/tmp/
+
 !*/build/*.java
 !*/build/*.html
 !*/build/*.xml

@@ -1,217 +1,146 @@
-# 吉北专家库系统（jibei-experts-tank）
+# jibei-experts-tank
 
-## 项目概述
+> 基于 RuoYi 的高校科技成果与专家项目管理后端，包含专家审核、项目组建、任务协作、知识产权和专利统计模块。
 
-吉北专家库系统（jibei-experts-tank）是一个集专家资源管理、项目任务协作、专利数据统计与分析于一体的综合性平台。系统基于 Java Spring 生态开发，提供了丰富的功能模块，支持多维度数据统计分析、项目全生命周期管理及专家资源高效调配，旨在为科研机构、企业提供专业化的专家与项目管理解决方案。
+[![Version](https://img.shields.io/badge/version-3.7.0-2563eb?style=flat-square&labelColor=555)](pom.xml)
+[![RuoYi](https://img.shields.io/badge/RuoYi-3.7.0-2F54EB?style=flat-square&labelColor=555)](pom.xml)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-2.5.6-6DB33F?style=flat-square&labelColor=555)](pom.xml)
+[![Java](https://img.shields.io/badge/Java-8%2B-007396?style=flat-square&labelColor=555)](pom.xml)
+[![MyBatis](https://img.shields.io/badge/MyBatis-Persistence-DC382D?style=flat-square&labelColor=555)](ruoyi-admin/src/main/resources/application.yml)
+[![License](https://img.shields.io/badge/License-MIT-22c55e?style=flat-square&labelColor=555)](LICENSE)
 
-## 核心模块详解
+**快速入口**：[核心模块](#核心模块) · [技术架构](#技术架构) · [快速开始](#快速开始) · [API 文档](#api-文档) · [许可证](#许可证)
 
-### 1. 专利数据统计与分析模块（jd-tecAchieve）
+## 项目简介
 
-#### 1.1 功能亮点
+jibei-experts-tank 是一个基于若依（RuoYi）的 Maven 多模块后端项目，面向高校科技成果、专家资源和科研项目的管理场景。
 
-- **多维度专利数据分析**：支持按技术领域、技术先进度、合作方式等维度进行统计分析
-- **自然语言报告生成**：自动生成可视化分析报告，包含占比统计、趋势解读及建议
-- **时间序列分析**：提供专利申请 / 授权的月度分布统计
+项目在 RuoYi 基础模块之上增加了专家审核、项目组建、任务书、知识产权、专利与论文统计等业务模块。当前仓库只包含后端代码，不包含前端页面。
 
-#### 1.2 核心组件
+## 核心模块
 
-- **PatentTrendAnalyzer**：专利趋势分析工具类
-
-  ```java
-  // 领域占比分析示例
-  public Map<String, Object> analyzeFieldPercentages(List<Map<String, Object>> fieldCounts) {
-      // 计算总记录数
-      // 生成各领域占比统计
-      // 生成自然语言描述（包含top3领域、最高/最低占比领域分析）
-  }
-  ```
-
-  - 支持 13 个技术领域（电子信息、先进制造等）的占比分析
-  - 技术先进度等级（国内领先、国际先进等 6 级）分布分析
-  - 合作方式（技术转让、专利许可等 9 种）分布统计
-
-- **核心实体与 VO**
-
-  - `PatentTotal`：存储专利总数统计（申请量、授权量等）
-  - `PatentQueryVo`：专利查询参数封装（公开号、申请人等）
-  - `PatentCountByMonth`：专利月度统计数据模型
-
-#### 1.3 关键接口
-
-| 接口地址 | 方法 | 功能描述 | 返回示例 |
-|---------|------|---------|---------|
-| `/tec/tecachievement/field-percentages` | GET | 技术领域占比分析 | `{"total": 120, "percentages": [{"field": "电子信息", "percentage": "35.50%"}], "description": "..."}` |
-| `/tec/tecachievement/advancement-level-analysis` | GET | 技术先进度分析 | 包含各级别占比及自然语言解读 |
-| `/tec/tecachievement/way-distribution/analysis` | GET | 合作方式分布分析 | 合作方式占比及趋势分析 |
-| `/patent/` | GET | 获取所有专利信息 | 专利列表数据 |
-
-### 2. 项目任务管理模块（gb-project）
-
-#### 2.1 功能亮点
-
-- **项目全流程管理**：支持项目创建、编辑、删除、状态跟踪
-- **任务书管理**：支持任务书上传、更新及版本控制
-- **团队协作**：专家加入 / 退出项目、角色权限管理
-- **操作日志**：记录项目关键操作（创建、修改、加入等）
-
-#### 2.2 核心功能实现
-
-- **任务书上传**
-
-  ```java
-  @PostMapping("/uploadBook")
-  public AjaxResult uploadBook(@RequestParam("file") MultipartFile file,
-                              @RequestParam("task") String task) throws IOException {
-      // 解析任务信息
-      // 上传文件到指定路径（RuoYiConfig.getBookPath()）
-      // 记录操作日志
-      // 更新任务状态
-  }
-  ```
-
-- **项目状态管理**
-
-  - 支持项目状态流转（待审核→组建中→组建完成等）
-  - 提供任务完成状态批量查询：`selectProjectStatusByProjectId`
-
-- **项目成员管理**
-
-  - 支持专家加入项目（含人数限制校验）
-  - 按专家级别（高级 / 中级 / 初级）统计团队组成
-
-#### 2.3 关键接口
-
-| 接口地址 | 方法 | 功能描述 |
-|---------|------|---------|
-| `/project/projects` | POST | 创建新项目 |
-| `/project/projects/{projectId}` | GET | 获取项目详情 |
-| `/project/task/uploadBook` | POST | 上传任务书 |
-| `/project/projects/joinProject` | POST | 加入项目 |
-| `/project/checkTask/{checkTaskId}` | GET | 获取审核任务详情 |
-
-### 3. 专家管理模块（gb-expert）
-
-#### 3.1 核心功能
-
-- **专家信息管理**：个人信息查询、专业领域管理
-- **专家类别管理**：支持专家分类查询与维护
-- **项目关联**：专家参与项目记录与状态跟踪
-
-#### 3.2 关键接口
-
-| 接口地址 | 方法 | 功能描述 |
-|---------|------|---------|
-| `/expert/projectExperts/myInfo` | GET | 获取当前专家信息 |
-| `/expert/major/{majorId}` | GET | 获取专业详情 |
-| `/expert/class/{classId}` | GET | 获取专家类别详情 |
-
-### 4. 系统核心模块（ruoyi-common）
-
-- **配置管理**：系统路径配置（`RuoYiConfig.getBookPath()` 等）
-- **安全工具**：用户认证与权限控制（`LoginUser` 类）
-- **通用组件**：文件处理、HTML 过滤等工具类
-
-### 5. 后台管理模块（ruoyi-admin）
-
-- **用户管理**：用户信息维护、角色权限分配
-- **字典管理**：系统参数配置与查询
-- **接口文档**：集成 Swagger 生成 API 文档
+| 模块 | 职责 |
+|---|---|
+| `gb-expert` | 专家信息、专家申请与审核、专业领域、专家类别和项目参与记录 |
+| `gb-project` | 项目创建与状态流转、成员管理、任务发布、任务书上传、审核任务和操作日志 |
+| `gb-property` | 知识产权类型、知识产权记录、附件和项目属性管理 |
+| `jd-tecAchieve` | 专利、论文、团队、纵向课题和技术成果统计，包含占比与趋势分析 |
+| `ruoyi-*` | 用户、角色、菜单、权限、文件上传、定时任务、代码生成和 Swagger 支持 |
 
 ## 技术架构
 
-- **后端框架**：Spring Boot + Spring Security
-- **数据访问**：MyBatis（通过 Mapper 接口实现数据库操作）
-- **API 风格**：RESTful 接口设计，统一返回 `AjaxResult` 格式
-- **数据格式**：JSON（前后端数据交互标准）
-- **权限控制**：基于 `@PreAuthorize` 注解的方法级权限控制
-- **文件存储**：本地文件系统（通过 `FileUploadUtils` 管理）
+| 层次 | 实现 |
+|---|---|
+| 后端框架 | Spring Boot 2.5.6、Spring Security |
+| 数据访问 | MyBatis、PageHelper、Druid |
+| 数据存储 | MySQL、Redis |
+| 认证授权 | JWT、`@PreAuthorize` 方法级权限 |
+| 接口文档 | Springfox Swagger 3 |
+| 构建方式 | Maven 多模块，Java 8 |
+
+RuoYi 业务模块普遍使用统一的 `AjaxResult`、`TableDataInfo` 等返回结构，分页查询通过 PageHelper 实现。
+
+## 项目结构
+
+```text
+jibei-experts-tank/
+├── ruoyi-admin/          # Web 入口与运行配置
+├── ruoyi-common/         # 通用工具、注解和返回对象
+├── ruoyi-framework/      # 安全、缓存和框架配置
+├── ruoyi-system/         # 用户、角色、菜单等系统模块
+├── ruoyi-quartz/         # 定时任务
+├── ruoyi-generator/      # 代码生成
+├── gb-expert/            # 专家管理
+├── gb-project/           # 项目管理
+├── gb-property/          # 知识产权管理
+├── jd-tecAchieve/        # 科技成果与专利统计
+├── doc/                  # 部署与使用说明文档
+├── infce.md              # 接口清单
+└── pom.xml               # 父 POM
+```
 
 ## 快速开始
 
 ### 环境要求
 
-- JDK 1.8+
-- Maven 3.6+
-- MySQL 8.0+
-- 浏览器：Chrome 80+ / Firefox 75+
+| 项目 | 要求 |
+|---|---|
+| JDK | Java 8 或更高版本 |
+| 构建工具 | Maven 3.6+ |
+| 数据库 | MySQL 8 |
+| 缓存 | Redis |
 
 ### 部署步骤
 
-1. **克隆代码仓库**
+1. 克隆仓库并进入项目目录。
 
    ```bash
    git clone https://github.com/foorgange/jibei-experts-tank.git
    cd jibei-experts-tank
    ```
 
-2. **配置数据库**
+2. 创建数据库，例如 `jibei_experts`，并导入与实体类和 Mapper 对应的表结构。当前仓库未包含 SQL 初始化脚本，需要从部署环境或历史数据库准备结构。
 
-   - 创建数据库：`CREATE DATABASE jibei_experts DEFAULT CHARACTER SET utf8mb4;`
-   - 修改配置文件：`ruoyi-admin/src/main/resources/application-druid.yml`
+3. 配置环境变量，并修改 `ruoyi-admin/src/main/resources/application.yml` 中的连接地址、用户名和上传目录。
 
-   ```yaml
-   spring:
-     datasource:
-       driver-class-name: com.mysql.cj.jdbc.Driver
-       url: jdbc:mysql://localhost:3306/jibei_experts?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
-       username: root
-       password: your_password
+   | 环境变量 | 是否必需 | 用途 |
+   |---|---|---|
+   | `DB_PASSWORD` | 是 | MySQL 密码 |
+   | `JWT_SECRET` | 是 | Token 签名密钥 |
+   | `DRUID_PASSWORD` | 是 | Druid 监控台密码 |
+   | `DRUID_USERNAME` | 否 | Druid 监控台用户名 |
+
+   ```bash
+   export DB_PASSWORD='<your-database-password>'
+   export JWT_SECRET='<your-jwt-secret>'
+   export DRUID_PASSWORD='<your-druid-password>'
+   export DRUID_USERNAME='<your-druid-username>'
    ```
 
-3. **编译项目**
+   当前 Druid 监控台只允许本机 `127.0.0.1` 访问。正式部署前应修改配置中的开发用连接信息，并不要把真实密码或密钥提交到仓库。
+
+4. 编译项目。
 
    ```bash
    mvn clean package -Dmaven.test.skip=true
    ```
 
-4. **启动应用**
+5. 启动应用。
 
    ```bash
-   # 后台启动
-   nohup java -jar ruoyi-admin/target/ruoyi-admin.jar &
-   # 查看日志
-   tail -f nohup.out
+   java -jar ruoyi-admin/target/ruoyi-admin.jar
    ```
 
-5. **访问系统**
+   当前配置默认监听 `8090` 端口，context path 为 `/prod-api`，因此基础访问地址为 `http://localhost:8090/prod-api`，实际值以配置文件为准。
 
-   - 系统地址：`http://localhost:8080`
-   - 默认账号：admin/admin123
+6. 使用部署环境预置的管理员账号登录，并在首次登录后修改密码。公开文档不提供默认账号或默认密码。
 
-## 功能使用示例
+## API 文档
 
-### 1. 专利数据分析流程
+完整接口清单见 [infce.md](infce.md)。文档中的路径均相对于运行配置的 context path。
 
-1. 调用 `/tec/tecachievement/field-counts` 获取各领域专利数量
-2. 系统自动通过 `PatentTrendAnalyzer` 计算占比
-3. 调用 `/tec/tecachievement/field-percentages` 获取分析报告
-4. 报告示例：
+常用入口示例：
 
-   ```plaintext
-   在所有记录中，我们观察到如下领域分布情况：
-   本次分析涵盖了总共 150 条记录。
-   电子信息领域占总数的35.33%（53条记录）。
-   ...
-   其中，占比最高的领域是电子信息，占据了53条记录，占比为35.33%；而占比最低的是海洋，仅有2条记录，占比为1.33%。
-   ```
+| 方法 | 路径 | 功能 |
+|---|---|---|
+| `GET` | `/expert/experts/list` | 分页查询专家 |
+| `GET` | `/expert/experts/myInfo` | 查询当前专家信息 |
+| `POST` | `/project/projects` | 创建项目 |
+| `POST` | `/project/projects/joinProject` | 加入项目 |
+| `POST` | `/project/task/uploadBook` | 上传任务书 |
+| `GET` | `/tec/tecachievement/field-percentages` | 技术领域占比分析 |
+| `GET` | `/api/patents/PatentCountByYearMonth` | 专利年月统计 |
 
-### 2. 项目创建与任务分配
-
-1. 通过 `/project/projects` 接口创建项目
-2. 分配专家加入项目（`/project/projects/joinProject`）
-3. 上传任务书（`/project/task/uploadBook`）
-4. 系统自动记录操作日志并更新任务状态
+项目同时集成了 Swagger，具体访问路径以启动日志和 Springfox 配置为准。
 
 ## 注意事项
 
-1. 文件上传大小限制：默认 50MB，可通过 `application.yml` 调整
-2. 权限控制：部分接口需要特定角色权限（通过 `@PreAuthorize` 控制）
-3. 数据备份：建议定期备份 MySQL 数据库
-4. 日志管理：系统操作日志可通过 `ProjectOperationLog` 表查询
+- 当前上传配置默认单文件上限为 `100MB`，请求上限为 `2048MB`，可在 `application.yml` 中调整。
+- 部分接口依赖登录状态或特定角色权限，权限由 Spring Security 和 `@PreAuthorize` 控制。
+- 项目操作日志保存在业务数据库中，可通过项目操作日志相关接口或数据表查询。
+- 正式部署前应修改配置文件中的开发用凭据，并定期备份 MySQL 数据。
+- 本项目基于若依开发，基础功能继承自 RuoYi。
 
-> 注：本系统基于若依（RuoYi）框架开发，部分基础功能继承自该框架。
-
-## License
+## 许可证
 
 本项目基于 [MIT License](LICENSE) 开源。
