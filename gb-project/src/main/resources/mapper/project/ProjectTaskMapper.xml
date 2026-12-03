@@ -159,7 +159,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
     <update id="updateStatus1to2ById">
         update project_task set task_status = 2
-        where project_id = #{projectId}
+        where project_id = #{projectId} and task_status = 1
     </update>
 
     <select id="selectProjectStatusByProjectId" parameterType="Long" resultType="java.lang.Integer">

@@ -3,6 +3,7 @@ package com.jd.tecachieve.controller;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.*;
 
 import cn.hutool.core.io.FileUtil;
@@ -22,6 +23,7 @@ import com.ruoyi.common.exception.file.InvalidExtensionException;
 import com.ruoyi.common.utils.SecurityUtils;
 import com.ruoyi.common.utils.file.FileUploadUtils;
 import com.ruoyi.common.utils.file.MimeTypeUtils;
+import com.ruoyi.common.utils.file.SafeFileUploadUtils;
 import org.springframework.beans.BeanUtils;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -755,34 +757,13 @@ public class TecachievementController extends BaseController {
 
     @PostMapping("/upload")
     public AjaxResult uploadFile(@RequestParam("avatarfile") MultipartFile file) throws Exception {
-        // 项目本地路径
-        String localPath = System.getProperty("user.dir");
-        System.out.println("localPath    " + localPath);
-
-        //资源上传路径
-        String uploadPath = RuoYiConfig.getProfile();
-        System.out.println("uploadPath    " + uploadPath);
-
-        //文件绝对路径：项目本地路径 + 资源上传路径 + 数据库资源地址
-        String finalPath = localPath + uploadPath;
-        System.out.println("finalPath    " + finalPath);
-
-        //获取上传的文件名字
-        String originalFileName = file.getOriginalFilename();
-        System.out.println("----------上传文件名称为：" + originalFileName);
-
-        assert originalFileName != null;
-        File newFile = new File(finalPath, originalFileName);
-
-        //获得文件目录，判断是否存在
-        if(!newFile.getParentFile().exists()) {
-            //如果path路径不存在，创建一个文件夹，存在则使用当前文件夹
-            newFile.getParentFile().mkdirs();
+        try {
+            Path uploadRoot = SafeFileUploadUtils.resolveUploadRoot(RuoYiConfig.getProfile());
+            Path uploadedFile = SafeFileUploadUtils.upload(file, uploadRoot, "", MimeTypeUtils.DEFAULT_ALLOWED_EXTENSION);
+            return AjaxResult.success("/" + uploadedFile.getFileName());
+        } catch (IllegalArgumentException e) {
+            return error(e.getMessage());
         }
-
-        //保存文件到指定路径之中
-        file.transferTo(newFile);
-        return AjaxResult.success("/" + originalFileName);
     }
 
     /**
@@ -793,48 +774,23 @@ public class TecachievementController extends BaseController {
      */
     @PostMapping("/uploadFiles")
     public AjaxResult uploadFiles(@RequestParam("avatarfile") List<MultipartFile> fileList) throws Exception {
-        StringBuilder finalFileName = new StringBuilder();
-        // 项目存放路径
-//        String projectLocalPath = System.getProperty("user.dir");
-        String projectLocalPath = "";
-        System.out.println("projectLocalPath" + projectLocalPath);
-
-        // 资源上传路径
-        String resourceUploadPath = RuoYiConfig.getProfile();
-        System.out.println("resourceUploadPath    " + resourceUploadPath);
-
-        // 文件存放路径（绝对路径）：项目存放路径 + 资源上传路径
-        String fileFinalPath = projectLocalPath + resourceUploadPath;
-        System.out.println("fileFinalPath    " + fileFinalPath);
-
-        for (MultipartFile file : fileList) {
-            //上传的文件原名
-            String originalFileName = file.getOriginalFilename();
-            System.out.println("----------上传文件名称为：" + originalFileName);
-
-            assert originalFileName != null;
-            // 获取文件扩展名
-            String fileExtensionName = originalFileName.substring(originalFileName.lastIndexOf("."));
-
-            // 生成新的文件名
-            String newFileName = originalFileName.substring(0, originalFileName.indexOf(".")) + "-" + System.currentTimeMillis() + fileExtensionName; // 以时间戳命名
-            newFileName = newFileName.replaceAll("%", "_"); // 将 % 替换为 _
-
-            File newFile = new File(fileFinalPath, newFileName);
-
-            // 获得文件目录，判断是否存在
-            if (!newFile.getParentFile().exists()) {
-                //如果path路径不存在，创建一个文件夹，存在则使用当前文件夹
-                newFile.getParentFile().mkdirs();
-            }
-            // 保存文件到指定路径中
-            file.transferTo(newFile);
-            finalFileName.append("/").append(newFileName).append(",");
+        if (CollectionUtils.isEmpty(fileList)) {
+            return error("上传文件不能为空");
         }
-        //删除filename多余的逗号
-        finalFileName.deleteCharAt(finalFileName.length() - 1);
-
-        return AjaxResult.success(finalFileName);
+        try {
+            Path uploadRoot = SafeFileUploadUtils.resolveUploadRoot(RuoYiConfig.getProfile());
+            StringBuilder finalFileName = new StringBuilder();
+            for (MultipartFile file : fileList) {
+                Path uploadedFile = SafeFileUploadUtils.upload(file, uploadRoot, "", MimeTypeUtils.DEFAULT_ALLOWED_EXTENSION);
+                if (finalFileName.length() > 0) {
+                    finalFileName.append(",");
+                }
+                finalFileName.append("/").append(uploadedFile.getFileName());
+            }
+            return AjaxResult.success(finalFileName);
+        } catch (IllegalArgumentException e) {
+            return error(e.getMessage());
+        }
     }
 
     /**

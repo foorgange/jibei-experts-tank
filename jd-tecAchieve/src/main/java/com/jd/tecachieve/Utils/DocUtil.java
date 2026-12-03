@@ -7,12 +7,12 @@ import freemarker.template.TemplateException;
 import freemarker.template.TemplateExceptionHandler;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-import sun.misc.BASE64Encoder;
 import javax.servlet.http.HttpServletResponse;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.Base64;
 import java.util.Map;
 
 @Component
@@ -74,8 +74,7 @@ public class DocUtil {
                 e.printStackTrace();
             }
             //返回图片的 base64码
-            BASE64Encoder encoder = new BASE64Encoder();
-            return encoder.encode(data);
+            return Base64.getEncoder().encodeToString(data);
         }else {
             return null;
         }

@@ -343,7 +343,7 @@ FilteredApplicants AS (
     </select>
 
 
-    <!-- 动态更新方法 -->
+    <!-- 动态更新方法；field 必须由 PatentServiceImpl 白名单校验 -->
     <update id="updatePatentStatistics" parameterType="map">
         UPDATE patent_statistics
         <set>
@@ -354,7 +354,7 @@ FilteredApplicants AS (
         WHERE id = #{id}
     </update>
 
-    <!-- 动态更新 patent_total 表 -->
+    <!-- 动态更新 patent_total 表；updates 的 key 必须由 PatentServiceImpl 白名单校验 -->
     <update id="updatePatentTotalByYear">
         UPDATE patent_total
         <set>
@@ -366,7 +366,7 @@ FilteredApplicants AS (
     </update>
 
 
-    <!-- 动态更新字段 -->
+    <!-- 动态更新字段；field/countField 必须由 PatentServiceImpl 白名单校验 -->
     <update id="updateDynamicFields">
         UPDATE patent_list
         <set>

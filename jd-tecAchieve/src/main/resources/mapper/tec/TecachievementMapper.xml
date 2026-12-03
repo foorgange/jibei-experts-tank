@@ -269,7 +269,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
     <select id="selectTecAchiListByPiId" parameterType="Long" resultMap="TecachievementResult">
         <include refid="selectTecachievementVo"/>
-        LEFT JOIN tec_pi on tec_pi.pi_id
+        LEFT JOIN tec_pi on tec_pi.pi_id = tecachievement.piId
         where tec_pi.pi_id = tecachievement.piId
         AND tec_pi.pi_id = #{piId}
         AND tecachievement.status = 4

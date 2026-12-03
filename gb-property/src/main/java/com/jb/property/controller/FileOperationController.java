@@ -5,6 +5,8 @@ import com.ruoyi.common.constant.Constants;
 import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.common.utils.file.FileUtils;
+import com.ruoyi.common.utils.file.MimeTypeUtils;
+import com.ruoyi.common.utils.file.SafeFileUploadUtils;
 import com.ruoyi.framework.config.ServerConfig;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,7 +15,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
-import java.io.File;
+import java.nio.file.Path;
 
 
 @Slf4j
@@ -55,34 +57,13 @@ public class FileOperationController {
      */
     @PostMapping("/upload/{college}")
     public AjaxResult uploadFile(@RequestParam("file") MultipartFile file, @PathVariable(value = "college") String college) throws Exception {
-        // 项目本地路径
-        String localPath = System.getProperty("user.dir");
-        System.out.println("localPath    " + localPath);
-
-        //资源上传路径
-        String uploadPath = RuoYiConfig.getProfile();
-        System.out.println("uploadPath    " + uploadPath);
-
-        //文件绝对路径：项目本地路径 + 资源上传路径 + 数据库资源地址
-        String finalPath = localPath + uploadPath + "/" + college;
-        System.out.println("finalPath    " + finalPath);
-
-        //获取上传的文件名字
-        String originalFileName = file.getOriginalFilename();
-        System.out.println("----------上传文件名称为：" + originalFileName);
-
-        assert originalFileName != null;
-        File newFile = new File(finalPath, originalFileName);
-
-        //获得文件目录，判断是否存在
-        if(!newFile.getParentFile().exists()) {
-            //如果path路径不存在，创建一个文件夹，存在则使用当前文件夹
-            newFile.getParentFile().mkdirs();
+        try {
+            Path uploadRoot = SafeFileUploadUtils.resolveUploadRoot(RuoYiConfig.getProfile());
+            Path uploadedFile = SafeFileUploadUtils.upload(file, uploadRoot, college, MimeTypeUtils.DEFAULT_ALLOWED_EXTENSION);
+            return AjaxResult.success("/" + college + "/" + uploadedFile.getFileName());
+        } catch (IllegalArgumentException e) {
+            return AjaxResult.error(e.getMessage());
         }
-
-        //保存文件到指定路径之中
-        file.transferTo(newFile);
-        return AjaxResult.success("/" + college + "/" + originalFileName);
     }
 
     /**

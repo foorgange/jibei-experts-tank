@@ -11,6 +11,7 @@ import com.ruoyi.common.constant.UserConstants;
 import com.ruoyi.common.core.domain.entity.SysRole;
 import com.ruoyi.common.core.domain.entity.SysUser;
 import com.ruoyi.common.core.domain.model.LoginUser;
+import com.ruoyi.common.exception.ServiceException;
 import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.system.domain.SysUserRole;
 import com.ruoyi.system.service.ISysRoleService;
@@ -18,6 +19,7 @@ import com.ruoyi.system.service.ISysUserService;
 import com.ruoyi.common.utils.DateUtils;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import com.ruoyi.common.annotation.Log;
 import com.ruoyi.common.core.controller.BaseController;
@@ -202,55 +204,56 @@ public class ProjectExpertsController extends BaseController {
     /**
      * 通过审核按钮
      */
+    @PreAuthorize("@ss.hasPermi('expert:experts:edit')")
     @Log(title = "专家属性", businessType = BusinessType.UPDATE)
     @PutMapping("/examine")
+    @Transactional(rollbackFor = Exception.class)
     public Map<Integer, String> editExpertInfo(@RequestBody ProjectExperts projectExperts) {
         Map<Integer, String> map = new HashMap<>();
         if (projectExperts.getUserStatus() == null) {
             map.put(99, "非法请求");
             return map;
-        } else {
-            int res = projectExpertsService.updateProjectExperts(projectExperts);
-            // 0 未审核 1 审核通过
-            SysUserRole isExist = sysRoleService.getUserRole(3L, projectExperts.getUserId());
+        }
 
-
-            // 如果审核状态为通过
-            if (projectExperts.getUserStatus() == 1) {
-                if (isExist == null) {
-                    sysRoleService.addUserRole(3L, projectExperts.getUserId());
-                }
-                //审核状态为驳回
-            } else if (projectExperts.getUserStatus() == 0) {
-                if (isExist != null) {
-                    sysRoleService.deleteAuthUser(isExist);
-                }
-            } else {
-
-            }
-            LoginUser loginUser = getLoginUser();
-            Long userId = loginUser.getUserId();
-            if (res > 0) {
-                // 根据修改后的专家来查找其相关信息
-                ProjectExperts ps = projectExpertsService.selectProjectExpertsByUserId(projectExperts.getUserId());
-
-                ProjectUserApply projectUserApply = new ProjectUserApply();
-                projectUserApply.setUserId(ps.getNickName());
-                projectUserApply.setExamineStatus(ps.getUserStatus());
-                projectUserApply.setExamineTime(DateUtils.getNowDate());
-                projectUserApply.setCreateTime(ps.getCreateTime());
-                projectUserApply.setExamineUserId(userId);
-                projectUserApply.setExamineRemark(projectExperts.getExamineRemark());
-
-                // 添加审核记录
-                int a = projectUserApplyService.insertProjectUserApply(projectUserApply);
-
-                map.put(100, "请求成功");
-                return map;
-            }
+        int res = projectExpertsService.updateProjectExperts(projectExperts);
+        if (res <= 0) {
             map.put(101, "请求失败联系管理员");
             return map;
         }
+
+        // 0 未审核 1 审核通过
+        SysUserRole isExist = sysRoleService.getUserRole(3L, projectExperts.getUserId());
+        if (projectExperts.getUserStatus() == 1) {
+            if (isExist == null && sysRoleService.addUserRole(3L, projectExperts.getUserId()) <= 0) {
+                throw new ServiceException("专家角色添加失败");
+            }
+        } else if (projectExperts.getUserStatus() == 0) {
+            if (isExist != null && sysRoleService.deleteAuthUser(isExist) <= 0) {
+                throw new ServiceException("专家角色移除失败");
+            }
+        }
+
+        LoginUser loginUser = getLoginUser();
+        Long userId = loginUser.getUserId();
+        // 根据修改后的专家来查找其相关信息
+        ProjectExperts ps = projectExpertsService.selectProjectExpertsByUserId(projectExperts.getUserId());
+
+        ProjectUserApply projectUserApply = new ProjectUserApply();
+        projectUserApply.setUserId(ps.getNickName());
+        projectUserApply.setExamineStatus(ps.getUserStatus());
+        projectUserApply.setExamineTime(DateUtils.getNowDate());
+        projectUserApply.setCreateTime(ps.getCreateTime());
+        projectUserApply.setExamineUserId(userId);
+        projectUserApply.setExamineRemark(projectExperts.getExamineRemark());
+
+        // 添加审核记录
+        int a = projectUserApplyService.insertProjectUserApply(projectUserApply);
+        if (a <= 0) {
+            throw new ServiceException("审核记录写入失败");
+        }
+
+        map.put(100, "请求成功");
+        return map;
     }
 
     // 获取专家等级比例的方法

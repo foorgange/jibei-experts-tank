@@ -135,28 +135,28 @@
     <insert id="dynamicInsertPapers" parameterType="map">
         INSERT INTO papers
         <trim prefix="(" suffix=")" suffixOverrides=",">
-            <if test="param1.paper_title != null">paper_title,</if>
-            <if test="param1.author != null">author,</if>
-            <if test="param1.supervisor_name != null">supervisor_name,</if>
-            <if test="param1.publication_venue != null">publication_venue,</if>
-            <if test="param1.volume_issue_pages != null">volume_issue_pages,</if>
-            <if test="param1.publish_year != null">publish_year,</if>
-            <if test="param1.is_corresponding_first_author != null">is_corresponding_first_author,</if>
-            <if test="param1.ei_sci != null">ei_sci,</if>
-            <if test="param1.remarks != null">remarks,</if>
-            <if test="param1.institute_of_supervisor != null">institute_of_supervisor</if>
+            <if test="params.paper_title != null">paper_title,</if>
+            <if test="params.author != null">author,</if>
+            <if test="params.supervisor_name != null">supervisor_name,</if>
+            <if test="params.publication_venue != null">publication_venue,</if>
+            <if test="params.volume_issue_pages != null">volume_issue_pages,</if>
+            <if test="params.publish_year != null">publish_year,</if>
+            <if test="params.is_corresponding_first_author != null">is_corresponding_first_author,</if>
+            <if test="params.ei_sci != null">ei_sci,</if>
+            <if test="params.remarks != null">remarks,</if>
+            <if test="params.institute_of_supervisor != null">institute_of_supervisor</if>
         </trim>
         <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
-            <if test="param1.paper_title != null">#{param1.paper_title},</if>
-            <if test="param1.author != null">#{param1.author},</if>
-            <if test="param1.supervisor_name != null">#{param1.supervisor_name},</if>
-            <if test="param1.publication_venue != null">#{param1.publication_venue},</if>
-            <if test="param1.volume_issue_pages != null">#{param1.volume_issue_pages},</if>
-            <if test="param1.publish_year != null">#{param1.publish_year},</if>
-            <if test="param1.is_corresponding_first_author != null">#{param1.is_corresponding_first_author},</if>
-            <if test="param1.ei_sci != null">#{param1.ei_sci},</if>
-            <if test="param1.remarks != null">#{param1.remarks},</if>
-            <if test="param1.institute_of_supervisor != null">#{param1.institute_of_supervisor}</if>
+            <if test="params.paper_title != null">#{params.paper_title},</if>
+            <if test="params.author != null">#{params.author},</if>
+            <if test="params.supervisor_name != null">#{params.supervisor_name},</if>
+            <if test="params.publication_venue != null">#{params.publication_venue},</if>
+            <if test="params.volume_issue_pages != null">#{params.volume_issue_pages},</if>
+            <if test="params.publish_year != null">#{params.publish_year},</if>
+            <if test="params.is_corresponding_first_author != null">#{params.is_corresponding_first_author},</if>
+            <if test="params.ei_sci != null">#{params.ei_sci},</if>
+            <if test="params.remarks != null">#{params.remarks},</if>
+            <if test="params.institute_of_supervisor != null">#{params.institute_of_supervisor}</if>
         </trim>
     </insert>
 

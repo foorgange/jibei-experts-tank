@@ -15,10 +15,23 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 import java.util.stream.Collectors;
 
-import static jdk.nashorn.internal.runtime.regexp.joni.Config.log;
-
 @Service
 public class PatentServiceImpl implements PatentService {
+
+    private static final Set<String> PATENT_LIST_NAME_FIELDS = immutableSet(
+            "NumberOne", "NumberTwo", "NumberThree", "NumberFour", "NumberFive", "NumberSix");
+    private static final Set<String> PATENT_LIST_COUNT_FIELDS = immutableSet(
+            "OneCount", "TwoCount", "ThreeCount", "FourCount", "FiveCount", "SixCount");
+    private static final Set<String> PATENT_STATISTICS_FIELDS = immutableSet(
+            "designTotal", "utilityModelTotal", "inventionTotal", "totalpatentgranted",
+            "totalinventiongranted", "applicationTotal", "valid_count", "totalTransfers",
+            "totalLicenses", "totalPledges", "countYear", "inventionPatent",
+            "utilityModelPatent", "designPatent", "a_class", "b_class", "c_class",
+            "d_class", "e_class", "f_class", "h_class", "g_class");
+    private static final Set<String> PATENT_TOTAL_FIELDS = immutableSet(
+            "transfers", "licenses", "pledges", "grade_a", "grade_b", "grade_c",
+            "grade_d", "grade_e", "applications", "authorizedCounts", "publishedCounts",
+            "state_one", "state_two", "state_three");
 
     @Autowired
     private PatentMapper patentMapper;
@@ -191,18 +204,23 @@ public class PatentServiceImpl implements PatentService {
 
     @Override
     public boolean updatePatentFields(Long id, String field, String fieldValue, String countField, Integer countValue) {
-        try {
-            // 调用 Mapper 层的动态更新方法
-            int rowsAffected = patentMapper.updateDynamicFields(id, field, fieldValue, countField, countValue);
-
-            // 如果影响的行数大于 0，表示更新成功
-            return rowsAffected > 0;
-        } catch (Exception e) {
-            // 捕获异常并打印错误日志
-            System.err.println("更新专利字段时发生错误：" + e.getMessage());
-            e.printStackTrace();
-            return false;
+        if (id == null) {
+            throw new IllegalArgumentException("专利记录ID不能为空");
         }
+        boolean hasFieldUpdate = field != null || fieldValue != null;
+        boolean hasCountUpdate = countField != null || countValue != null;
+        if (!hasFieldUpdate && !hasCountUpdate) {
+            throw new IllegalArgumentException("没有可更新的专利字段");
+        }
+        if (hasFieldUpdate && (field == null || fieldValue == null || !PATENT_LIST_NAME_FIELDS.contains(field))) {
+            throw new IllegalArgumentException("专利列表名称字段不合法");
+        }
+        if (hasCountUpdate && (countField == null || countValue == null || !PATENT_LIST_COUNT_FIELDS.contains(countField))) {
+            throw new IllegalArgumentException("专利列表计数字段不合法");
+        }
+
+        int rowsAffected = patentMapper.updateDynamicFields(id, field, fieldValue, countField, countValue);
+        return rowsAffected > 0;
     }
 
     /**
@@ -216,7 +234,17 @@ public class PatentServiceImpl implements PatentService {
      */
     @Override
     public int updatePatentTotalByYear(String year, Map<String, Object> updates) {
-        // 调用 Mapper 层方法进行更新操作
+        if (year == null || year.trim().isEmpty()) {
+            throw new IllegalArgumentException("年份不能为空");
+        }
+        if (updates == null || updates.isEmpty()) {
+            throw new IllegalArgumentException("没有可更新的专利字段");
+        }
+        for (String field : updates.keySet()) {
+            if (!PATENT_TOTAL_FIELDS.contains(field)) {
+                throw new IllegalArgumentException("专利年度统计字段不合法");
+            }
+        }
         return patentMapper.updatePatentTotalByYear(year, updates);
     }
 
@@ -229,6 +257,9 @@ public class PatentServiceImpl implements PatentService {
      */
     @Override
     public void updateField(Long id, String field, Object value) {
+        if (id == null || value == null || !PATENT_STATISTICS_FIELDS.contains(field)) {
+            throw new IllegalArgumentException("专利统计字段不合法");
+        }
         // 构造参数 Map
         Map<String, Object> params = new HashMap<>();
         params.put("id", id);
@@ -485,6 +516,9 @@ public class PatentServiceImpl implements PatentService {
 
 
 
+    private static Set<String> immutableSet(String... values) {
+        return Collections.unmodifiableSet(new HashSet<>(Arrays.asList(values)));
+    }
 
 
 

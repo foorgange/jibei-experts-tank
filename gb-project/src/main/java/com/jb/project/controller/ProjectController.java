@@ -10,8 +10,10 @@ import com.alibaba.fastjson.JSON;
 import com.jb.expert.domain.ProjectExperts;
 import com.jb.project.domain.*;
 import com.jb.project.service.*;
+import com.jb.project.utils.ProjectAccessUtils;
 import com.ruoyi.common.core.domain.entity.SysUser;
 import com.ruoyi.common.core.domain.model.LoginUser;
+import com.ruoyi.common.exception.ServiceException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -156,6 +158,7 @@ public class ProjectController extends BaseController
     @PutMapping
     public AjaxResult edit(@RequestBody Project project)
     {
+        getManagedProject(project.getProjectId());
         LoginUser user = getLoginUser();
         ProjectOperationLog log = new ProjectOperationLog();
         log.setOperPage("项目管理");
@@ -229,6 +232,12 @@ public class ProjectController extends BaseController
 	@DeleteMapping("/{projectIds}")
     public AjaxResult remove(@PathVariable Long[] projectIds)
     {
+        if (projectIds == null || projectIds.length == 0) {
+            return AjaxResult.error("请选择要删除的项目");
+        }
+        for (Long projectId : projectIds) {
+            getManagedProject(projectId);
+        }
         LoginUser user = getLoginUser();
         ProjectOperationLog log = new ProjectOperationLog();
         log.setOperPage("项目管理");
@@ -363,7 +372,21 @@ public class ProjectController extends BaseController
     public AjaxResult publishTask(@RequestBody String taskData){
 
         TaskJson task = JSON.parseObject(taskData, TaskJson.class);
-
+        if (task == null || task.getProjectId() == null || task.getProjectId() <= 0) {
+            return AjaxResult.error("项目信息不完整");
+        }
+        if (task.getTaskMember() == null || task.getTaskMember().length == 0) {
+            return AjaxResult.error("发布任务时至少需要一名成员");
+        }
+        for (ProjectExperts member : task.getTaskMember()) {
+            if (member == null || member.getUserId() == null) {
+                return AjaxResult.error("任务成员信息不完整");
+            }
+        }
+        if (task.getTaskType() == 0 && task.getTemplate() == null) {
+            return AjaxResult.error("任务书模板不能为空");
+        }
+        Project project = getManagedProject(task.getProjectId());
 
         LoginUser loginUser = getLoginUser();
         Long userId = loginUser.getUser().getUserId();
@@ -397,7 +420,6 @@ public class ProjectController extends BaseController
             projectTask.setUserId(task.getTaskMember()[i].getUserId());
             projectTaskService.insertProjectTask(projectTask);
         }
-        Project project = projectService.selectProjectByProjectId(task.getProjectId());
         project.setProjectStatus(4L);
         return toAjax(projectService.updateProject(project));
     }
@@ -405,9 +427,20 @@ public class ProjectController extends BaseController
     //删除成员
     @PostMapping("/delMember")
     public AjaxResult deleteMember(@RequestBody ProjectExpertProject projectExpertProject){
+        if (projectExpertProject == null) {
+            return AjaxResult.error("成员信息不能为空");
+        }
+        getManagedProject(projectExpertProject.getProjectId());
         LoginUser loginUser = getLoginUser();
         Long userId = loginUser.getUser().getUserId();
 
+        if (userId.equals(projectExpertProject.getUserId())) {
+            return AjaxResult.error("无法删除建项人");
+        }
+        List<ProjectExpertProject> list = projectExpertProjectService.selectProjectExpertProjectList(projectExpertProject);
+        if (list == null || list.isEmpty()) {
+            return AjaxResult.error("成员不存在");
+        }
 
         LoginUser user = getLoginUser();
         ProjectOperationLog log = new ProjectOperationLog();
@@ -418,13 +451,7 @@ public class ProjectController extends BaseController
         log.setRemark(user.getUser().getNickName()+"删除了成员"+projectExpertProject.getUserId());
         projectOperationLogService.insertProjectOperationLog(log);
 
-        List<ProjectExpertProject> list = projectExpertProjectService.selectProjectExpertProjectList(projectExpertProject);
-        if(projectExpertProject.getUserId() == userId){
-            return AjaxResult.error("无法删除建项人");
-        }
-        else{
-            return AjaxResult.success(projectExpertProjectService.deleteProjectExpertProjectByProjectUserId(list.get(0).getProjectUserId()));
-        }
+        return AjaxResult.success(projectExpertProjectService.deleteProjectExpertProjectByProjectUserId(list.get(0).getProjectUserId()));
     }
 
     @GetMapping("/getMemberTaskInfo/{projectId}")
@@ -455,13 +482,16 @@ public class ProjectController extends BaseController
     @PutMapping("/examineTask")
     public AjaxResult examineTask(@RequestBody Project project)
     {
+        getManagedProject(project.getProjectId());
         //根据projectId查询project_task表中所有task_status是否为1
         Long projectId = project.getProjectId();
         List<Integer>list = projectTaskService.selectProjectStatusByProjectId(projectId);
+        if (list == null || list.isEmpty()) {
+            return AjaxResult.error("项目任务不存在");
+        }
         boolean flag = true;
-        int i = 0;
-        for(i = 0;i < list.size();i++){
-            if(list.get(i) != 1){
+        for (Integer status : list) {
+            if (!Integer.valueOf(1).equals(status)) {
                 flag = false;
                 break;
             }
@@ -471,6 +501,17 @@ public class ProjectController extends BaseController
         }else{
             return AjaxResult.error("有专家未提交,不能完成任务");
         }
+    }
+
+    private Project getManagedProject(Long projectId) {
+        if (projectId == null) {
+            throw new ServiceException("项目ID不能为空");
+        }
+        Project project = projectService.selectProjectByProjectId(projectId);
+        if (!ProjectAccessUtils.canManageProject(project, getUserId())) {
+            throw new ServiceException("无权操作该项目");
+        }
+        return project;
     }
 
 }

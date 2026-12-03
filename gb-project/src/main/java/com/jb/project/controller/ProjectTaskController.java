@@ -8,6 +8,7 @@ import com.alibaba.fastjson.JSON;
 import com.jb.expert.domain.ProjectExperts;
 import com.jb.project.domain.*;
 import com.jb.project.service.*;
+import com.jb.project.utils.ProjectAccessUtils;
 import com.ruoyi.common.config.RuoYiConfig;
 import com.ruoyi.common.core.domain.entity.SysUser;
 import com.ruoyi.common.core.domain.model.LoginUser;
@@ -164,10 +165,10 @@ public class ProjectTaskController extends BaseController
     //获取评分列表
     @GetMapping("/checkList/{proId}")
     public AjaxResult getCheckList(@PathVariable String proId){
-        if(proId == null || proId == ""){
+        if(proId == null || proId.isEmpty()){
             return AjaxResult.error("错误");
         }
-        Long projectId = new Long(proId);
+        Long projectId = Long.valueOf(proId);
         LoginUser loginUser = getLoginUser();
         SysUser user = loginUser.getUser();
 
@@ -176,7 +177,11 @@ public class ProjectTaskController extends BaseController
         projectTask.setUserId(user.getUserId());
         projectTask.setProjectId(projectId);
 
-        Long taskId = projectTaskService.selectProjectTaskList(projectTask).get(0).getTaskId();
+        List<ProjectTask> taskList = projectTaskService.selectProjectTaskList(projectTask);
+        if (taskList == null || taskList.isEmpty()) {
+            return AjaxResult.error("当前用户在该项目下没有任务");
+        }
+        Long taskId = taskList.get(0).getTaskId();
 
         // 查找评分表中是否有数据
         ProjectCheckTask projectCheckTask = new ProjectCheckTask();
@@ -204,8 +209,13 @@ public class ProjectTaskController extends BaseController
     //保存当前记录
     @PostMapping("/saveCheckList")
     public AjaxResult saveCheck(@RequestBody ProjectCheckTask[] checkList){
-        for(int i=0;i<checkList.length;i++) {
-            projectCheckTaskService.updateProjectCheckTask(checkList[i]);
+        Long userId = getUserId();
+        String error = validateCheckList(checkList, userId);
+        if (error != null) {
+            return AjaxResult.error(error);
+        }
+        for (ProjectCheckTask checkTask : checkList) {
+            projectCheckTaskService.updateProjectCheckTask(checkTask);
         }
 
         return AjaxResult.success("保存成功");
@@ -213,19 +223,27 @@ public class ProjectTaskController extends BaseController
 
     @PostMapping("/uploadCheckList")
     public AjaxResult uploadCheck(@RequestBody ProjectCheckTask[] checkList){
-        for(int i=0;i<checkList.length;i++) {
-            projectCheckTaskService.updateProjectCheckTask(checkList[i]);
+        Long userId = getUserId();
+        String error = validateCheckList(checkList, userId);
+        if (error != null) {
+            return AjaxResult.error(error);
         }
-        // 根据userid和projectid找到发布的任务
+
+        // 根据当前用户和项目id找到发布的任务
         ProjectTask projectTask = new ProjectTask();
         projectTask.setProjectId(checkList[0].getProjectId());
-        projectTask.setUserId(checkList[0].getUserId());
+        projectTask.setUserId(userId);
 
-        Long taskId = projectTaskService.selectProjectTaskList(projectTask).get(0).getTaskId();
-        projectTask.setTaskId(taskId);
-        projectTask.setTaskStatus(1L);
-
-        projectTaskService.updateProjectTask(projectTask);
+        List<ProjectTask> taskList = projectTaskService.selectProjectTaskList(projectTask);
+        if (taskList == null || taskList.isEmpty()) {
+            return AjaxResult.error("当前用户在该项目下没有任务");
+        }
+        ProjectTask submittedTask = taskList.get(0);
+        for (ProjectCheckTask checkTask : checkList) {
+            projectCheckTaskService.updateProjectCheckTask(checkTask);
+        }
+        submittedTask.setTaskStatus(1L);
+        projectTaskService.updateProjectTask(submittedTask);
 
         LoginUser user = getLoginUser();
         ProjectOperationLog log = new ProjectOperationLog();
@@ -262,53 +280,61 @@ public class ProjectTaskController extends BaseController
     @PostMapping("/uploadBook")
     public AjaxResult uploadBook(@RequestParam("file") MultipartFile file,@RequestParam("task") String task) throws IOException {
 
-        ProjectTask projectTask = JSON.parseObject(task,ProjectTask.class);
-        if (!file.isEmpty())
-        {
-            LoginUser loginUser = getLoginUser();
-            SysUser user = loginUser.getUser();
+        ProjectTask requestedTask = JSON.parseObject(task,ProjectTask.class);
+        if (requestedTask == null || requestedTask.getTaskId() == null) {
+            return AjaxResult.error("任务信息不能为空");
+        }
+        LoginUser loginUser = getLoginUser();
+        SysUser user = loginUser.getUser();
+        ProjectTask storedTask = projectTaskService.selectProjectTaskByTaskId(requestedTask.getTaskId());
+        if (!ProjectAccessUtils.isTaskOwnedBy(storedTask, user.getUserId())) {
+            return AjaxResult.error("无权操作该任务");
+        }
+        if (file.isEmpty()) {
+            return AjaxResult.error("上传文件不能为空");
+        }
 
-            String bookPath = FileUploadUtils.upload(RuoYiConfig.getBookPath(), file);
+        String bookPath = FileUploadUtils.upload(RuoYiConfig.getBookPath(), file);
+        ProjectTask taskUpdate = new ProjectTask();
+        taskUpdate.setTaskId(storedTask.getTaskId());
+        taskUpdate.setTaskStatus(1L);
 
-            ProjectBookTask projectBookTask = new ProjectBookTask();
-            projectBookTask.setTaskId(projectTask.getTaskId());
-            projectBookTask.setUserId(user.getUserId());
-            projectTask.setTaskStatus(1L);
-            // 如果不存在
-            List<ProjectBookTask> list = projectBookTaskService.selectProjectBookTaskList(projectBookTask);
-            if(list.size() == 0){
-                projectBookTask.setBookPath(bookPath);
-                projectBookTaskService.insertProjectBookTask(projectBookTask);
-                projectTaskService.updateProjectTask(projectTask);
+        ProjectBookTask projectBookTask = new ProjectBookTask();
+        projectBookTask.setTaskId(storedTask.getTaskId());
+        projectBookTask.setUserId(user.getUserId());
+        // 如果不存在
+        List<ProjectBookTask> list = projectBookTaskService.selectProjectBookTaskList(projectBookTask);
+        if(list == null || list.isEmpty()){
+            projectBookTask.setBookPath(bookPath);
+            projectBookTaskService.insertProjectBookTask(projectBookTask);
+            projectTaskService.updateProjectTask(taskUpdate);
 
-                ProjectOperationLog log = new ProjectOperationLog();
-                log.setOperPage("待办事项");
-                log.setOperUserId(user.getUserId());
-                log.setOperSubjectId(user.getUserId());
-                log.setOperTime(new Date());
-                log.setRemark(user.getNickName()+"提交了任务"+projectTask.getTaskName()+"任务书");
-                projectOperationLogService.insertProjectOperationLog(log);
+            ProjectOperationLog log = new ProjectOperationLog();
+            log.setOperPage("待办事项");
+            log.setOperUserId(user.getUserId());
+            log.setOperSubjectId(user.getUserId());
+            log.setOperTime(new Date());
+            log.setRemark(user.getNickName()+"提交了任务"+storedTask.getTaskName()+"任务书");
+            projectOperationLogService.insertProjectOperationLog(log);
 
-                return AjaxResult.success("提交成功");
-            }
-            //如果存在
-            else if(list.size() == 1){
-                list.get(0).setBookPath(bookPath);
-                projectTaskService.updateProjectTask(projectTask);
+            return AjaxResult.success("提交成功");
+        }
+        //如果存在
+        else if(list.size() == 1){
+            ProjectBookTask existingBookTask = list.get(0);
+            existingBookTask.setBookPath(bookPath);
+            projectBookTaskService.updateProjectBookTask(existingBookTask);
+            projectTaskService.updateProjectTask(taskUpdate);
 
-                ProjectOperationLog log = new ProjectOperationLog();
-                log.setOperPage("待办事项");
-                log.setOperUserId(user.getUserId());
-                log.setOperSubjectId(user.getUserId());
-                log.setOperTime(new Date());
-                log.setRemark(user.getNickName()+"提交了任务"+projectTask.getTaskName()+"任务书");
-                projectOperationLogService.insertProjectOperationLog(log);
+            ProjectOperationLog log = new ProjectOperationLog();
+            log.setOperPage("待办事项");
+            log.setOperUserId(user.getUserId());
+            log.setOperSubjectId(user.getUserId());
+            log.setOperTime(new Date());
+            log.setRemark(user.getNickName()+"提交了任务"+storedTask.getTaskName()+"任务书");
+            projectOperationLogService.insertProjectOperationLog(log);
 
-                return AjaxResult.success("提交成功");
-            }
-            else{
-                return AjaxResult.error("上传异常，请联系管理员");
-            }
+            return AjaxResult.success("提交成功");
         }
         else{
             return AjaxResult.error("上传异常，请联系管理员");
@@ -318,7 +344,7 @@ public class ProjectTaskController extends BaseController
     //获得文件地址
     @GetMapping("/getFileUrl")
     public AjaxResult getBookFile(ProjectBookTask booktask){
-        if(booktask.getUserId() == -1){
+        if (Long.valueOf(-1L).equals(booktask.getUserId())) {
             LoginUser loginUser = getLoginUser();
             SysUser user = loginUser.getUser();
             // 如果传来的userid不存在，则返回当前访问业务的id
@@ -326,6 +352,9 @@ public class ProjectTaskController extends BaseController
         }
 
         List<ProjectBookTask> list = projectBookTaskService.selectProjectBookTaskList(booktask);
+        if (list == null || list.isEmpty()) {
+            return AjaxResult.error("任务书不存在");
+        }
         return AjaxResult.success(list.get(0).getBookPath());
     }
 
@@ -363,5 +392,22 @@ public class ProjectTaskController extends BaseController
     //LoginUser loginUser = getLoginUser();
     //SysUser user = loginUser.getUser();
     //projectTaskService.updateStatus1AndType0ById(user.getUserId(),projectId);
+
+    private String validateCheckList(ProjectCheckTask[] checkList, Long userId) {
+        if (checkList == null || checkList.length == 0) {
+            return "评分记录不能为空";
+        }
+        for (ProjectCheckTask checkTask : checkList) {
+            if (checkTask == null || checkTask.getCheckTaskId() == null) {
+                return "评分记录信息不完整";
+            }
+            ProjectCheckTask storedTask = projectCheckTaskService.selectProjectCheckTaskByCheckTaskId(checkTask.getCheckTaskId());
+            if (!ProjectAccessUtils.isCheckTaskOwnedBy(storedTask, userId)) {
+                return "无权修改该评分记录";
+            }
+            checkTask.setUserId(userId);
+        }
+        return null;
+    }
 
 }
